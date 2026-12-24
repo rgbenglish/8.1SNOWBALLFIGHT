@@ -1,0 +1,1909 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>❄️ Snowball Fight ❄️</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: #0f1722;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    color: white;
+    overflow: hidden;
+    width: 100vw; height: 100vh;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  #appContainer {
+    position: fixed;
+    top: 50%; left: 50%;
+    width: 1920px;
+    height: 1080px;
+    transform: translate(-50%, -50%) scale(var(--game-scale, 1));
+    transform-origin: center center;
+    background: #0f1722;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  /* ---------- SETUP ---------- */
+  #setupScreen {
+    width: 1240px;
+    background: #1a2332;
+    border: 3px solid #4a90e2;
+    border-radius: 20px;
+    padding: 26px 50px 24px;
+    box-shadow: 0 0 40px rgba(74, 144, 226, 0.4);
+  }
+  #setupScreen h1 {
+    text-align: center; color: #ffd700;
+    margin: 0 0 4px; font-size: 28px; letter-spacing: 1px;
+  }
+  #setupScreen h2 {
+    text-align: center; color: #8ab4f8;
+    margin: 0 0 14px; font-size: 19px; letter-spacing: 1px;
+  }
+  .setup-row { margin-bottom: 14px; display: flex; flex-direction: column; gap: 8px; }
+  .setup-row label { font-size: 17px; font-weight: bold; color: #d7e3f0; }
+  .setup-row .hint { color:#7c8fa5; font-weight:normal; font-size:13px; }
+  .setup-row .options { display: flex; gap: 10px; flex-wrap: wrap; }
+  .setup-row .options button {
+    flex: 1; min-width: 70px; padding: 12px 8px; font-size: 17px; font-weight: bold;
+    border: 2px solid #3a4a5f; background: #223046; color: #b8c7d9;
+    border-radius: 12px; cursor: pointer; transition: all 0.15s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .setup-row .options button:hover { border-color: #4a90e2; color: #fff; }
+  .setup-row .options button.selected {
+    background: #4a90e2; color: #fff; border-color: #fff;
+    box-shadow: 0 0 14px rgba(74, 144, 226, 0.8);
+  }
+  #teamOptions button[data-team="blue"].selected {
+    background: #4a90e2; box-shadow: 0 0 14px rgba(74,144,226,0.8);
+  }
+  #teamOptions button[data-team="red"].selected {
+    background: #e24a4a; box-shadow: 0 0 14px rgba(226,74,74,0.8);
+  }
+  #startGameBtn {
+    width: 100%; padding: 17px; font-size: 23px; font-weight: bold;
+    background: linear-gradient(135deg, #27ae60, #2ecc71); color: white;
+    border: 3px solid #fff; border-radius: 16px; cursor: pointer;
+    box-shadow: 0 5px 0 #1d8348; letter-spacing: 2px; margin-top: 8px;
+  }
+  #startGameBtn:active { transform: translateY(3px); box-shadow: 0 2px 0 #1d8348; }
+
+  /* ---------- BONUS INFO PANEL ---------- */
+  #bonusInfo {
+    background: #223046;
+    border: 2px solid #3a4a5f;
+    border-radius: 14px;
+    padding: 12px 16px 10px;
+    margin: 2px 0 4px;
+  }
+  #bonusInfo h3 {
+    margin: 0 0 8px; font-size: 17px; color: #ffd700;
+    letter-spacing: 1px; text-align: center;
+  }
+  .bonus-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px 12px;
+  }
+  .bonus-item {
+    display: flex; align-items: center; gap: 8px;
+    background: #1a2332; border-radius: 10px; padding: 5px 9px;
+  }
+  .bonus-item .b-emoji { font-size: 24px; line-height: 1; }
+  .bonus-item b { color: #ffd700; font-size: 13px; display: block; }
+  .bonus-item small { color: #9fb3c8; font-size: 10.5px; line-height: 1.15; display: block; }
+  .bonus-note { text-align: center; color: #7c8fa5; font-size: 12px; margin: 7px 0 0; }
+
+  /* ---------- GAME AREA ---------- */
+  #gameArea {
+    width: 100%; height: 100%;
+    display: flex; flex-direction: column;
+    align-items: center;
+    padding: 4px 10px;
+    gap: 5px;
+  }
+
+  #hud {
+    width: 1806px;
+    height: 42px;
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 0 24px; background: #1a2332;
+    border-radius: 10px;
+    font-size: 21px; font-weight: bold;
+    flex-shrink: 0;
+  }
+  .team-blue { color: #4a90e2; }
+  .team-red  { color: #e24a4a; }
+  #status { color: #ffd700; font-size: 18px; }
+
+  canvas {
+    border: 3px solid #4a90e2;
+    border-radius: 10px;
+    background: #e8f4f8;
+    display: block;
+    box-shadow: 0 0 25px rgba(74, 144, 226, 0.35);
+    flex-shrink: 0;
+  }
+
+  /* ---------- CONTROL PANELS ---------- */
+  #controlsPanel {
+    width: 1806px;
+    display: flex; justify-content: space-between; align-items: flex-end;
+    padding: 0 10px;
+    flex-shrink: 0;
+  }
+  #movePanel, #shootPanel {
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+  }
+  .btn-label {
+    font-size: 12px; color: #cfd9e4; margin-top: 2px;
+    text-align: center; letter-spacing: 0.5px; font-weight: bold;
+  }
+
+  /* ---- SQUARE D-PAD, buttons touching each other ---- */
+  #movePad {
+    display: grid;
+    grid-template-columns: 78px 78px 78px;
+    grid-template-rows: 78px 78px 78px;
+    gap: 0;
+    grid-template-areas:
+      ". up ."
+      "left . right"
+      ". down .";
+  }
+  .pad-btn {
+    width: 78px; height: 78px;
+    border-radius: 6px;
+    border: 2px solid #1a2332;
+    cursor: pointer;
+    color: #fff; font-weight: bold; font-size: 34px;
+    background: #4a90e2;
+    box-shadow: 0 5px 0 rgba(0,0,0,0.4);
+    display: flex; align-items: center; justify-content: center;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    transition: transform 0.05s, box-shadow 0.05s;
+  }
+  .pad-up    { grid-area: up; }
+  .pad-down  { grid-area: down; }
+  .pad-left  { grid-area: left; }
+  .pad-right { grid-area: right; }
+  .pad-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 rgba(0,0,0,0.4); }
+
+  /* ---- THROW BUTTON ---- */
+  #shootBtn {
+    width: 140px; height: 140px;
+    border-radius: 50%;
+    font-size: 58px;
+    border: 4px solid #fff;
+    color: #fff; font-weight: bold; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    transition: transform 0.05s, opacity 0.15s;
+    margin-bottom: 4px;
+    background: linear-gradient(135deg, #6dd5ed, #2193b0);
+    box-shadow: 0 5px 0 #1a6b8a;
+  }
+  #shootBtn:active { transform: translateY(3px); }
+  #shootBtn.shoot-blue { background: linear-gradient(135deg, #6dd5ed, #2193b0); box-shadow: 0 5px 0 #1a6b8a; }
+  #shootBtn.shoot-blue:active { box-shadow: 0 2px 0 #1a6b8a; }
+  #shootBtn.shoot-red { background: linear-gradient(135deg, #ff8a8a, #c0392b); box-shadow: 0 5px 0 #7a1f1a; }
+  #shootBtn.shoot-red:active { box-shadow: 0 2px 0 #7a1f1a; }
+
+  /* ---------- GAME BUTTON ROW ---------- */
+  #gameButtons {
+    width: 1806px;
+    display: flex; justify-content: center; gap: 14px;
+    flex-shrink: 0;
+  }
+  .game-btn {
+    padding: 10px 22px; font-size: 16px; font-weight: bold;
+    border: 2px solid #fff; border-radius: 10px; cursor: pointer;
+    color: white;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    box-shadow: 0 3px 0 rgba(0,0,0,0.3); letter-spacing: 1px;
+    transition: transform 0.05s;
+  }
+  .game-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,0.3); }
+  #stopBtn       { background: #f39c12; }
+  #menuBtn       { background: #34495e; }
+  #fullscreenBtn { background: #16a085; }
+
+  /* ---------- GAME OVER OVERLAY ---------- */
+  #gameOverOverlay {
+    position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(15, 23, 34, 0.9);
+    display: none;
+    flex-direction: column; justify-content: center; align-items: center;
+    z-index: 1000;
+  }
+  #gameOverTitle {
+    font-size: 64px; font-weight: bold; margin: 0;
+    color: #ffd700; letter-spacing: 3px;
+    text-shadow: 0 0 40px rgba(255,215,0,0.6);
+  }
+  #gameOverScore {
+    font-size: 32px; margin: 25px 0 30px; color: #fff;
+    font-weight: bold;
+  }
+  #gameOverButtons { display: flex; gap: 22px; }
+  #gameOverRestartBtn, #gameOverMenuBtn {
+    padding: 24px 55px; font-size: 26px; font-weight: bold;
+    color: white; border: 3px solid #fff; border-radius: 18px;
+    cursor: pointer; letter-spacing: 2px;
+  }
+  #gameOverRestartBtn {
+    background: linear-gradient(135deg, #27ae60, #2ecc71);
+    box-shadow: 0 6px 0 #1d8348;
+  }
+  #gameOverRestartBtn:active { transform: translateY(4px); box-shadow: 0 2px 0 #1d8348; }
+  #gameOverMenuBtn {
+    background: linear-gradient(135deg, #34495e, #4a6785);
+    box-shadow: 0 6px 0 #22313f;
+  }
+  #gameOverMenuBtn:active { transform: translateY(4px); box-shadow: 0 2px 0 #22313f; }
+</style>
+</head>
+<body>
+
+<div id="appContainer">
+
+  <!-- ================= SETUP ================= -->
+  <div id="setupScreen">
+    <h1>❄️ SNOWBALL FIGHT ❄️</h1>
+    <h2>⚙️ GAME SETUP</h2>
+
+    <div class="setup-row">
+      <label>Choose your team
+        <span class="hint">(your team answers the questions — the other team throws snowballs)</span>
+      </label>
+      <div class="options" id="teamOptions">
+        <button data-team="blue" class="selected">🔵 BLUE TEAM</button>
+        <button data-team="red">🔴 RED TEAM</button>
+      </div>
+    </div>
+
+    <div class="setup-row">
+      <label>Correct answers to win</label>
+      <div class="options" id="pOptions">
+        <button data-p="1">1</button>
+        <button data-p="2">2</button>
+        <button data-p="3" class="selected">3</button>
+        <button data-p="4">4</button>
+        <button data-p="5">5</button>
+      </div>
+    </div>
+
+    <div class="setup-row">
+      <label>Time per question</label>
+      <div class="options" id="tOptions">
+        <button data-t="15">15s</button>
+        <button data-t="30">30s</button>
+        <button data-t="45" class="selected">45s</button>
+        <button data-t="60">60s</button>
+        <button data-t="0">∞</button>
+      </div>
+    </div>
+
+    <div class="setup-row">
+      <label>Bonuses</label>
+      <div class="options" id="bOptions">
+        <button data-b="1" class="selected">🎁 ON</button>
+        <button data-b="0">🚫 OFF</button>
+      </div>
+    </div>
+
+    <div id="bonusInfo">
+      <h3>🎁 BONUSES</h3>
+      <div class="bonus-grid">
+        <div class="bonus-item"><span class="b-emoji">🧢</span><div><b>BEANIE</b><small>Blocks 1 snowball hit (no mistake). Lost on hit / wrong answer.</small></div></div>
+        <div class="bonus-item"><span class="b-emoji">🧣</span><div><b>SCARF</b><small>Blocks 1 snowball hit (no mistake). Lost on hit / wrong answer.</small></div></div>
+        <div class="bonus-item"><span class="b-emoji">🧥</span><div><b>COAT</b><small>Blocks 1 snowball hit (no mistake). Lost on hit / wrong answer.</small></div></div>
+        <div class="bonus-item"><span class="b-emoji">👢</span><div><b>BOOTS</b><small>+2 move speed. Lost on hit / wrong answer.</small></div></div>
+        <div class="bonus-item"><span class="b-emoji">🎿</span><div><b>SKIS</b><small>+2 move speed. Lost on hit / wrong answer.</small></div></div>
+        <div class="bonus-item"><span class="b-emoji">🧤</span><div><b>GLOVES</b><small>Auto-throw snowballs that break incoming ones! Only active in the question it was collected.</small></div></div>
+      </div>
+      <p class="bonus-note">ONE random bonus appears in the game area every question. You can hold only one of each.</p>
+    </div>
+
+    <p style="text-align:center;color:#7c8fa5;font-size:13px;margin:6px 0 0;">
+      🧱 Each answer word is surrounded by snow walls with <b>ONE gap</b>.
+      Gaps are on different sides (left / right / top / bottom). Walk through the gap and touch the word to check your answer — touching the walls by accident is safe.
+    </p>
+    <p style="text-align:center;color:#7c8fa5;font-size:13px;margin:6px 0 0;">
+      ⚠️ Two mistakes (wrong answer / snowball hit) give the other team +1 point.
+      After every correct answer, the mover speeds up (+2) and the thrower speeds up (+3).
+    </p>
+
+    <button id="startGameBtn">▶ START GAME</button>
+  </div>
+
+  <!-- ================= GAME ================= -->
+  <div id="gameArea" style="display:none">
+    <div id="hud">
+      <div class="team-blue">Blue Team: <span id="blueScore">0</span>/<span id="blueTarget">3</span></div>
+      <div id="status">Blue Team answering</div>
+      <div class="team-red">Red Team: <span id="redScore">0</span>/<span id="redTarget">3</span></div>
+    </div>
+
+    <canvas id="game"></canvas>
+
+    <div id="controlsPanel">
+      <div id="movePanel">
+        <div id="movePad">
+          <button class="pad-btn pad-up"    data-dir="up">↑</button>
+          <button class="pad-btn pad-left"  data-dir="left">←</button>
+          <button class="pad-btn pad-right" data-dir="right">→</button>
+          <button class="pad-btn pad-down"  data-dir="down">↓</button>
+        </div>
+        <div class="btn-label" id="movePanelLabel">MOVE — BLUE</div>
+      </div>
+
+      <div id="shootPanel">
+        <button id="shootBtn" data-action="shoot">❄️</button>
+        <div class="btn-label" id="shootPanelLabel">THROW — RED</div>
+      </div>
+    </div>
+
+    <div id="gameButtons">
+      <button class="game-btn" id="stopBtn">⏸ STOP</button>
+      <button class="game-btn" id="menuBtn">☰ MENU</button>
+      <button class="game-btn" id="fullscreenBtn">⛶ FULL SCREEN</button>
+    </div>
+  </div>
+
+  <!-- ================= GAME OVER OVERLAY ================= -->
+  <div id="gameOverOverlay">
+    <h1 id="gameOverTitle">🏆 BLUE TEAM WINS!</h1>
+    <div id="gameOverScore">Blue 3 — Red 1</div>
+    <div id="gameOverButtons">
+      <button id="gameOverRestartBtn">↻ RESTART</button>
+      <button id="gameOverMenuBtn">☰ MENU</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* =========================================================
+   SCALE TO FIT VIEWPORT (smart board friendly)
+   ========================================================= */
+function updateScale() {
+  const scale = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+  document.documentElement.style.setProperty('--game-scale', scale);
+}
+window.addEventListener('resize', updateScale);
+window.addEventListener('orientationchange', updateScale);
+updateScale();
+
+/* =========================================================
+   CANVAS & HIGH-DPI
+   ========================================================= */
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+
+const W = 1800, H = 620;
+const INTERNAL_SCALE = 2;
+
+canvas.width  = W * INTERNAL_SCALE;
+canvas.height = H * INTERNAL_SCALE;
+canvas.style.width  = W + 'px';
+canvas.style.height = H + 'px';
+ctx.scale(INTERNAL_SCALE, INTERNAL_SCALE);
+
+/* =========================================================
+   A1 VERBS
+   ========================================================= */
+const WORDS = [
+{ en: 'argue', tr: 'tartışmak' },
+{ en: 'attach importance to sb', tr: 'birisine önem vermek' },
+{ en: 'back sb up / support', tr: 'desteklemek' },
+{ en: 'best friend', tr: 'en iyi arkadaş' },
+{ en: 'buddy / friend / mate', tr: 'arkadaş' },
+{ en: 'classmate', tr: 'sınıf arkadaşı' },
+{ en: 'close friend', tr: 'yakın arkadaş' },
+{ en: 'count on / depend on', tr: 'güvenmek' },
+{ en: 'trust', tr: 'güvenmek' },
+{ en: 'friendship', tr: 'arkadaşlık' },
+{ en: 'get on well with sb', tr: 'biriyle iyi anlaşmak / geçinmek' },
+{ en: 'have fun', tr: 'eğlenmek' },
+{ en: 'have similar interests', tr: 'benzer ilgi alanlarına sahip olmak' },
+{ en: 'have something in common', tr: 'ortak yönlere sahip olmak' },
+{ en: 'help', tr: 'yardım etmek' },
+{ en: 'secret', tr: 'sır' },
+{ en: 'share', tr: 'paylaşmak' },
+{ en: 'spend time with sb', tr: 'biriyle vakit geçirmek' },
+{ en: 'tell a lie', tr: 'yalan söylemek' },
+{ en: 'tell the truth', tr: 'doğruyu söylemek' },
+{ en: 'adventurous', tr: 'maceraperest' },
+{ en: 'aggressive', tr: 'sinirli' },
+{ en: 'amusing', tr: 'eğlenceli' },
+{ en: 'arrogant', tr: 'kibirli' },
+{ en: 'bad-tempered', tr: 'huysuz, geçimsiz' },
+{ en: 'calm', tr: 'sakin' },
+{ en: 'caring', tr: 'sevecen, şefkatli' },
+{ en: 'determined', tr: 'kararlı' },
+{ en: 'fair', tr: 'adil' },
+{ en: 'generous', tr: 'cömert' },
+{ en: 'helpful', tr: 'yardımsever' },
+{ en: 'honest', tr: 'dürüst' },
+{ en: 'jealous', tr: 'kıskanç' },
+{ en: 'kind / polite', tr: 'kibar, nazik' },
+{ en: 'laid-back', tr: 'umursamaz, gamsız' },
+{ en: 'loyal', tr: 'sadık, vefalı' },
+{ en: 'mean', tr: 'cimri, pinti' },
+{ en: 'relaxed', tr: 'sakin, rahat' },
+{ en: 'self-centered', tr: 'bencil' },
+{ en: 'sneaky', tr: 'kurnaz, sinsi' },
+{ en: 'stubborn', tr: 'inatçı' },
+{ en: 'supportive', tr: 'destekleyici, arka çıkan' },
+{ en: 'tactful', tr: 'düşünceli' },
+{ en: 'truthful', tr: 'doğru sözlü, dürüst' },
+{ en: 'understanding', tr: 'anlayışlı' },
+{ en: 'unreliable', tr: 'güvenilmez' },
+{ en: 'attend / join', tr: 'katılmak' },
+{ en: 'birthday party', tr: 'doğum günü partisi' },
+{ en: 'book fair', tr: 'kitap fuarı' },
+{ en: 'celebrate', tr: 'kutlamak' },
+{ en: 'chit-chat', tr: 'sohbet etmek' },
+{ en: 'concert', tr: 'konser' },
+{ en: 'cycling', tr: 'bisiklete binme' },
+{ en: 'eat out', tr: 'dışarıda yemek yemek' },
+{ en: 'event', tr: 'organizasyon, etkinlik' },
+{ en: 'exhibition', tr: 'sergi' },
+{ en: 'go for a walk', tr: 'yürüyüşe çıkmak' },
+{ en: 'go to the cinema', tr: 'sinemaya gitmek' },
+{ en: 'go to the shopping mall', tr: 'alışveriş merkezine gitmek' },
+{ en: 'go to the theatre', tr: 'tiyatroya gitmek' },
+{ en: 'have a barbecue', tr: 'barbekü yapmak' },
+{ en: 'have a picnic', tr: 'piknik yapmak' },
+{ en: 'meet up with friends', tr: 'arkadaşlarla buluşmak' },
+{ en: 'organize', tr: 'düzenlemek' },
+{ en: 'play sports', tr: 'spor yapmak' },
+{ en: 'reunion', tr: 'yeniden bir araya gelme' },
+{ en: 'science fair', tr: 'bilim fuarı' },
+{ en: 'skating', tr: 'patenle kayma' },
+{ en: 'slumber party', tr: 'pijama partisi' },
+{ en: 'tournament', tr: 'turnuva' },
+{ en: 'visit sb', tr: 'birisini ziyaret etmek' },
+{ en: 'action', tr: 'aksiyon' },
+{ en: 'animation', tr: 'animasyon' },
+{ en: 'comedy', tr: 'komedi, güldürü' },
+{ en: 'drama', tr: 'drama' },
+{ en: 'romance', tr: 'romantik' },
+{ en: 'science fiction', tr: 'bilim kurgu' },
+{ en: 'thriller', tr: 'macera filmi' },
+{ en: 'western', tr: 'kovboy filmi' },
+{ en: 'attention', tr: 'dikkat' },
+{ en: 'attract', tr: 'ilgisini çekmek' },
+{ en: 'awesome', tr: 'müthiş, harika' },
+{ en: 'be interested in', tr: 'ilgi duymak' },
+{ en: 'beverage', tr: 'içecek' },
+{ en: 'bowling alley', tr: 'bowling pisti' },
+{ en: 'bring', tr: 'getirmek' },
+{ en: 'busy', tr: 'meşgul, yoğun' },
+{ en: 'call on sb', tr: 'birisinden bir şey istemek, rica etmek' },
+{ en: 'come over', tr: 'uğramak, ziyaret etmek' },
+{ en: 'concert hall', tr: 'konser salonu' },
+{ en: 'cool', tr: 'havalı' },
+{ en: 'customer', tr: 'müşteri' },
+{ en: 'dessert', tr: 'tatlı' },
+{ en: 'encouragement', tr: 'cesaret' },
+{ en: 'enemy', tr: 'düşman' },
+{ en: 'exam', tr: 'sınav' },
+{ en: 'expect', tr: 'ummak, beklemek' },
+{ en: 'explain', tr: 'açıklamak' },
+{ en: 'fashionable', tr: 'modaya uygun' },
+{ en: 'forever', tr: 'sonsuza kadar' },
+{ en: 'forget', tr: 'unutmak' },
+{ en: 'full', tr: 'tok' },
+{ en: 'funny', tr: 'eğlenceli, komik' },
+{ en: 'glove', tr: 'eldiven' },
+{ en: 'however', tr: 'ancak, ama' },
+{ en: 'hungry', tr: 'aç' },
+{ en: 'in times of trouble', tr: 'zor zamanlarda' },
+{ en: 'main course', tr: 'ana yemek' },
+{ en: 'memory', tr: 'anı, hatıra' },
+{ en: 'mind', tr: 'önemsemek' },
+{ en: 'miss a chance', tr: 'fırsatı kaçırmak' },
+{ en: 'miss', tr: 'kaçırmak' },
+{ en: 'music band', tr: 'müzik grubu' },
+{ en: 'opportunity', tr: 'fırsat' },
+{ en: 'order', tr: 'sipariş / sipariş vermek' },
+{ en: 'pick sb up', tr: 'birini vasıtayla bir yerden almak' },
+{ en: 'play', tr: 'oyun, piyes' },
+{ en: 'regularly', tr: 'düzenli olarak' },
+{ en: 'relaxing', tr: 'huzur verici' },
+{ en: 'request', tr: 'rica, istek' },
+{ en: 'same', tr: 'aynı' },
+{ en: 'sport club', tr: 'spor kulübü' },
+{ en: 'study', tr: 'ders çalışmak' },
+{ en: 'stuffed', tr: 'tok' },
+{ en: 'teenager', tr: 'genç, ergen' },
+{ en: 'text', tr: 'mesaj atmak' },
+{ en: 'ticket', tr: 'bilet' },
+{ en: 'together', tr: 'birlikte' },
+{ en: 'until', tr: '-e kadar' },
+{ en: 'accept', tr: 'kabul etmek' },
+{ en: 'apologize', tr: 'özür dilemek' },
+{ en: 'date', tr: 'tarih' },
+{ en: 'deadline', tr: 'son tarih' },
+{ en: 'fee', tr: 'ücret' },
+{ en: 'give a reason', tr: 'neden bildirmek' },
+{ en: 'in advance', tr: 'önceden' },
+{ en: 'invitation', tr: 'davet, davetiye' },
+{ en: 'invite', tr: 'davet etmek' },
+{ en: 'invitee', tr: 'davet edilen kişi' },
+{ en: 'inviter', tr: 'davet eden kişi' },
+{ en: 'location', tr: 'yer, konum' },
+{ en: 'make an excuse', tr: 'mazeret bildirmek' },
+{ en: 'offer', tr: 'öneri, öneride bulunmak' },
+{ en: 'place', tr: 'yer' },
+{ en: 'receiver', tr: 'alıcı' },
+{ en: 'refuse', tr: 'reddetmek' },
+{ en: 'sender', tr: 'gönderen' },
+{ en: 'take place', tr: 'olmak, gerçekleşmek' },
+{ en: 'time', tr: 'zaman' }
+];
+
+/* =========================================================
+   GAME CONFIG
+   ========================================================= */
+const gameConfig = {
+  pointsToWin: 3,
+  timePerQuestion: 45,
+  bonusesOn: true,
+  maxMistakes: 2,
+  shotsPerMagazine: 3,
+  reloadMs: 2000
+};
+
+/* =========================================================
+   LAYOUT CONSTANTS
+   ========================================================= */
+const HOME_W = 300;
+const CHAR_R = 30;
+const PLAY_Y_MIN = 210;
+const PLAY_Y_MAX = H - 40;
+const PLAY_CENTER_Y = (PLAY_Y_MIN + PLAY_Y_MAX) / 2;
+
+/* Protective wall on the player's side */
+const PROT_WALL = { x: 260, y: PLAY_CENTER_Y - 80, w: 40, h: 160 };
+
+/* Walled answer rooms — walls FLUSH with the cube */
+const CUBE_W = 130;
+const CUBE_H = 100;
+const ROOM_WALL_T = 10;
+const ROOM_PAD = 0;
+const ROOM_W = CUBE_W + ROOM_PAD * 2 + ROOM_WALL_T * 2;   // 150
+const ROOM_H = CUBE_H + ROOM_PAD * 2 + ROOM_WALL_T * 2;   // 120
+const CUBE_OFFSET_X = ROOM_WALL_T + ROOM_PAD;             // 10
+const CUBE_OFFSET_Y = ROOM_WALL_T + ROOM_PAD;             // 10
+const GAP_W = 90;
+
+/* Minimum gap between rooms — player must pass through */
+const ROOM_GAP = 80;
+
+const MOVER_START_X = 200;
+const THROWER_START_X = 1550;
+
+/* =========================================================
+   TEAM / BONUS DEFINITIONS (English names)
+   ========================================================= */
+const TEAM_COLORS = { blue: '#4a90e2', red: '#e24a4a' };
+const TEAM_RGBA   = { blue: 'rgba(74,144,226,', red: 'rgba(226,74,74,' };
+
+const BONUS_TYPES = {
+  beanie: { icon: '🧢', name: 'BEANIE', color: '#e67e22' },
+  scarf:  { icon: '🧣', name: 'SCARF',  color: '#c0392b' },
+  coat:   { icon: '🧥', name: 'COAT',   color: '#8e44ad' },
+  boots:  { icon: '👢', name: 'BOOTS',  color: '#16a085' },
+  skis:   { icon: '🎿', name: 'SKIS',   color: '#2980b9' },
+  gloves: { icon: '🧤', name: 'GLOVES', color: '#f39c12' }
+};
+const BONUS_ORDER = ['beanie', 'scarf', 'coat', 'boots', 'skis', 'gloves'];
+const PROTECT_ORDER = ['beanie', 'scarf', 'coat'];
+
+/* =========================================================
+   STATE
+   ========================================================= */
+let answerTeam = 'blue';
+let throwTeam  = 'red';
+let selectedTeam = 'blue';
+
+let scores = { blue: 0, red: 0 };
+let mistakes = 0;
+let questionNumber = 0;
+let word = null;
+let rooms = [];
+let bonuses = [];
+let held = {};
+
+let moverChar   = { x: MOVER_START_X,   y: PLAY_CENTER_Y, r: CHAR_R, color: '#4a90e2' };
+let throwerChar = { x: THROWER_START_X, y: PLAY_CENTER_Y, r: CHAR_R, color: '#e24a4a' };
+let throwerDir = 1;
+
+let snowballs = [];
+let counterSnowballs = [];
+let particles = [];
+
+let paused = false;
+let userPaused = false;
+let gameOver = false;
+
+let message = '';
+let flashMessage = '';
+let flashTimer = 0;
+let flashColor = '#e74c3c';
+let hitFlash = 0;
+
+let lastShot = 0;
+let lastCounterShot = 0;
+let shootAmmo = gameConfig.shotsPerMagazine;
+let shootBlockedUntil = 0;
+let throwerStunnedUntil = 0;
+
+let timerStartTime = null;
+let timerDuration = 0;
+let timeLeftSec = null;
+let savedRemainingMs = 0;
+
+const keys = {};
+const btnState = {
+  left_up: false, left_down: false, left_left: false, left_right: false,
+  right_shoot: false
+};
+
+/* =========================================================
+   HELPERS
+   ========================================================= */
+function rectsOverlap(a, b) {
+  return a.x < b.x + b.w && a.x + a.w > b.x &&
+         a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+function moverSpeed() {
+  return 5 + 2 * scores[answerTeam] + (held.boots ? 2 : 0) + (held.skis ? 2 : 0);
+}
+function throwerSpeed() {
+  return Math.min(14, 3 + 3 * scores[answerTeam]);
+}
+function snowballSpeed() {
+  return Math.min(26, 12 + 3 * scores[answerTeam]);
+}
+
+/* Circle vs rect collision resolution (pushes char out) */
+function resolveCircleRect(char, rect) {
+  const cx = Math.max(rect.x, Math.min(char.x, rect.x + rect.w));
+  const cy = Math.max(rect.y, Math.min(char.y, rect.y + rect.h));
+  const dx = char.x - cx;
+  const dy = char.y - cy;
+  const distSq = dx * dx + dy * dy;
+
+  if (distSq < char.r * char.r) {
+    if (distSq === 0) {
+      const dLeft   = char.x - rect.x;
+      const dRight  = rect.x + rect.w - char.x;
+      const dTop    = char.y - rect.y;
+      const dBottom = rect.y + rect.h - char.y;
+      const minD    = Math.min(dLeft, dRight, dTop, dBottom);
+      if (minD === dLeft)        char.x = rect.x - char.r;
+      else if (minD === dRight)  char.x = rect.x + rect.w + char.r;
+      else if (minD === dTop)    char.y = rect.y - char.r;
+      else                       char.y = rect.y + rect.h + char.r;
+    } else {
+      const dist = Math.sqrt(distSq);
+      const overlap = char.r - dist;
+      char.x += (dx / dist) * overlap;
+      char.y += (dy / dist) * overlap;
+    }
+  }
+}
+
+/* Returns wall segments around a room — ONE gap on the room's gapSide */
+function getRoomWallSegments(room) {
+  const { x, y, w, h } = room;
+  const t = ROOM_WALL_T;
+  const side = room.gapSide || 'left';
+  const segs = [];
+
+  /* Full walls on the sides that do NOT have the gap */
+  if (side !== 'right')  segs.push({ x: x + w - t, y, w: t, h });   // right wall
+  if (side !== 'left')   segs.push({ x, y, w: t, h });              // left wall
+  if (side !== 'bottom') segs.push({ x, y: y + h - t, w, h: t });   // bottom wall
+  if (side !== 'top')    segs.push({ x, y, w, h: t });              // top wall
+
+  /* Gap side wall split into two segments, leaving a centered opening */
+  if (side === 'left' || side === 'right') {
+    const wallX = side === 'left' ? x : x + w - t;
+    const gapTop = y + h / 2 - GAP_W / 2;
+    const gapBot = y + h / 2 + GAP_W / 2;
+    if (gapTop > y) segs.push({ x: wallX, y, w: t, h: gapTop - y });
+    if (gapBot < y + h) segs.push({ x: wallX, y: gapBot, w: t, h: y + h - gapBot });
+  } else {
+    const wallY = side === 'top' ? y : y + h - t;
+    const gapL = x + w / 2 - GAP_W / 2;
+    const gapR = x + w / 2 + GAP_W / 2;
+    if (gapL > x) segs.push({ x, y: wallY, w: gapL - x, h: t });
+    if (gapR < x + w) segs.push({ x: gapR, y: wallY, w: x + w - gapR, h: t });
+  }
+
+  return segs;
+}
+
+/* =========================================================
+   SETUP SELECTION
+   ========================================================= */
+function makeSelectable(containerId, onSelect) {
+  document.querySelectorAll('#' + containerId + ' button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#' + containerId + ' button')
+        .forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      onSelect(btn);
+    });
+  });
+}
+makeSelectable('teamOptions', b => selectedTeam = b.dataset.team);
+makeSelectable('pOptions',    b => gameConfig.pointsToWin = parseInt(b.dataset.p));
+makeSelectable('tOptions',    b => gameConfig.timePerQuestion = parseInt(b.dataset.t));
+makeSelectable('bOptions',    b => gameConfig.bonusesOn = b.dataset.b === '1');
+
+document.getElementById('startGameBtn').addEventListener('click', () => {
+  answerTeam = selectedTeam;
+  throwTeam  = answerTeam === 'blue' ? 'red' : 'blue';
+
+  document.getElementById('setupScreen').style.display = 'none';
+  document.getElementById('gameArea').style.display = 'flex';
+  document.getElementById('blueTarget').textContent = gameConfig.pointsToWin;
+  document.getElementById('redTarget').textContent  = gameConfig.pointsToWin;
+
+  startGame();
+});
+
+/* =========================================================
+   KEYBOARD
+   ========================================================= */
+window.addEventListener('keydown', e => {
+  keys[e.key] = true;
+  if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)) e.preventDefault();
+});
+window.addEventListener('keyup', e => { keys[e.key] = false; });
+window.addEventListener('blur', () => {
+  for (const k in keys) keys[k] = false;
+  for (const k in btnState) btnState[k] = false;
+});
+
+/* =========================================================
+   BUTTON HOLD
+   ========================================================= */
+function bindHold(btn, stateKey) {
+  btn.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    try { btn.setPointerCapture(e.pointerId); } catch(_) {}
+    btnState[stateKey] = true;
+  });
+  const release = () => { btnState[stateKey] = false; };
+  btn.addEventListener('pointerup', release);
+  btn.addEventListener('pointercancel', release);
+  btn.addEventListener('lostpointercapture', release);
+  btn.addEventListener('contextmenu', e => e.preventDefault());
+}
+document.querySelectorAll('[data-dir]').forEach(btn => bindHold(btn, 'left_' + btn.dataset.dir));
+document.querySelectorAll('[data-action]').forEach(btn => bindHold(btn, 'right_' + btn.dataset.action));
+
+/* =========================================================
+   HUD
+   ========================================================= */
+function updateHUD() {
+  document.getElementById('blueScore').textContent = scores.blue;
+  document.getElementById('redScore').textContent  = scores.red;
+  const status = document.getElementById('status');
+  status.textContent = `${answerTeam === 'blue' ? 'Blue' : 'Red'} Team answering · first to ${gameConfig.pointsToWin}`;
+  status.style.color = TEAM_COLORS[answerTeam];
+}
+
+/* =========================================================
+   CONTROL PANEL LABELS / COLORS
+   ========================================================= */
+function updateControlPanelLabels() {
+  document.getElementById('movePanelLabel').textContent = 'MOVE — ' + answerTeam.toUpperCase();
+  document.getElementById('shootPanelLabel').textContent = 'THROW — ' + throwTeam.toUpperCase();
+
+  const ansColor = TEAM_COLORS[answerTeam];
+  document.querySelectorAll('#movePad .pad-btn').forEach(b => b.style.background = ansColor);
+
+  const sb = document.getElementById('shootBtn');
+  sb.classList.toggle('shoot-blue', throwTeam === 'blue');
+  sb.classList.toggle('shoot-red',  throwTeam === 'red');
+}
+
+/* =========================================================
+   SHOOT BUTTON VISUAL
+   ========================================================= */
+function updateShootButtonVisual() {
+  const btn = document.getElementById('shootBtn');
+  const label = document.getElementById('shootPanelLabel');
+  const now = Date.now();
+
+  let txt, op;
+  if (now < throwerStunnedUntil) {
+    txt = '😵' + Math.ceil((throwerStunnedUntil - now) / 1000);
+    op = 0.45;
+  } else if (shootAmmo === 0 && now < shootBlockedUntil) {
+    txt = '⏳' + Math.ceil((shootBlockedUntil - now) / 1000);
+    op = 0.45;
+  } else {
+    txt = '❄️';
+    op = 1;
+  }
+  if (btn.textContent !== txt) btn.textContent = txt;
+  btn.style.opacity = op;
+
+  const newLabel = `THROW — ${throwTeam.toUpperCase()} · AUTO (${shootAmmo}/${gameConfig.shotsPerMagazine})`;
+  if (label.textContent !== newLabel) label.textContent = newLabel;
+}
+
+/* =========================================================
+   TIMER
+   ========================================================= */
+function startTimer() {
+  if (gameConfig.timePerQuestion === 0) {
+    timerStartTime = null;
+    timerDuration = 0;
+    timeLeftSec = null;
+  } else {
+    timerDuration = gameConfig.timePerQuestion * 1000;
+    timerStartTime = Date.now();
+    timeLeftSec = gameConfig.timePerQuestion;
+  }
+}
+
+/* =========================================================
+   GAME START / RESET
+   ========================================================= */
+function resetAllState() {
+  scores = { blue: 0, red: 0 };
+  mistakes = 0;
+  questionNumber = 0;
+  word = null;
+  rooms = [];
+  bonuses = [];
+  held = {};
+  snowballs = [];
+  counterSnowballs = [];
+  particles = [];
+
+  gameOver = false;
+  userPaused = false;
+  paused = false;
+
+  message = '';
+  flashMessage = '';
+  flashTimer = 0;
+  flashColor = '#e74c3c';
+  hitFlash = 0;
+
+  shootAmmo = gameConfig.shotsPerMagazine;
+  shootBlockedUntil = 0;
+  throwerStunnedUntil = 0;
+  lastShot = 0;
+  lastCounterShot = 0;
+
+  timerStartTime = null;
+  timerDuration = 0;
+  timeLeftSec = null;
+  savedRemainingMs = 0;
+
+  for (const k in keys) keys[k] = false;
+  for (const k in btnState) btnState[k] = false;
+
+  document.getElementById('gameOverOverlay').style.display = 'none';
+  updateStopButtonLabel();
+}
+
+function startGame() {
+  resetAllState();
+
+  moverChar.color   = TEAM_COLORS[answerTeam];
+  throwerChar.color = TEAM_COLORS[throwTeam];
+
+  moverChar.x   = MOVER_START_X;
+  moverChar.y   = PLAY_CENTER_Y;
+  throwerChar.x = THROWER_START_X;
+  throwerChar.y = PLAY_CENTER_Y;
+  throwerDir = 1;
+
+  updateControlPanelLabels();
+  updateHUD();
+  updateStopButtonLabel();
+  nextQuestion();
+}
+
+/* =========================================================
+   PLACEMENT HELPERS
+   ========================================================= */
+function placeObjects(count, w, h, avoid, placed, bounds, gap) {
+  const spacing = gap !== undefined ? gap : 20;
+  const results = [];
+  const xMin = bounds ? bounds.xMin : 15;
+  const xMax = bounds ? bounds.xMax : W - 15 - w;
+  const yMin = bounds ? bounds.yMin : PLAY_Y_MIN;
+  const yMax = bounds ? bounds.yMax : H - 15 - h;
+
+  for (let i = 0; i < count; i++) {
+    let x = xMin, y = yMin, tries = 0, ok = false;
+
+    while (tries < 1200 && !ok) {
+      tries++;
+      x = xMin + Math.random() * Math.max(1, xMax - xMin);
+      y = yMin + Math.random() * Math.max(1, yMax - yMin);
+      ok = true;
+
+      const test = { x, y, w, h };
+      for (const az of avoid) {
+        if (rectsOverlap(test, az)) { ok = false; break; }
+      }
+      if (!ok) continue;
+
+      for (const p of placed) {
+        if (x < p.x + p.w + spacing && x + w + spacing > p.x &&
+            y < p.y + p.h + spacing && y + h + spacing > p.y) {
+          ok = false; break;
+        }
+      }
+      if (!ok) continue;
+
+      for (const c of [moverChar, throwerChar]) {
+        const cx = Math.max(x, Math.min(c.x, x + w));
+        const cy = Math.max(y, Math.min(c.y, y + h));
+        if ((c.x - cx) ** 2 + (c.y - cy) ** 2 < (c.r + 28) ** 2) {
+          ok = false; break;
+        }
+      }
+    }
+
+    placed.push({ x, y, w, h });
+    results.push({ x, y });
+  }
+  return results;
+}
+
+/* fits text into a rectangle: tries 1, then 2, then 3 lines */
+function fitText(text, maxW, maxH) {
+  for (let fs = 22; fs >= 9; fs--) {
+    ctx.font = `bold ${fs}px Segoe UI, Arial`;
+    if (ctx.measureText(text).width <= maxW) {
+      return { lines: [text], fontSize: fs };
+    }
+    const words = text.split(' ');
+    if (words.length > 1) {
+      if (fs * 2 + 8 <= maxH) {
+        let best = null;
+        for (let i = 1; i < words.length; i++) {
+          const l1 = words.slice(0, i).join(' ');
+          const l2 = words.slice(i).join(' ');
+          const m = Math.max(ctx.measureText(l1).width, ctx.measureText(l2).width);
+          if (m <= maxW && (!best || m < best.m)) best = { lines: [l1, l2], m };
+        }
+        if (best) return { lines: best.lines, fontSize: fs };
+      }
+      if (words.length > 2 && fs * 3 + 12 <= maxH) {
+        let best = null;
+        for (let i = 1; i < words.length - 1; i++) {
+          for (let j = i + 1; j < words.length; j++) {
+            const l1 = words.slice(0, i).join(' ');
+            const l2 = words.slice(i, j).join(' ');
+            const l3 = words.slice(j).join(' ');
+            const m = Math.max(
+              ctx.measureText(l1).width,
+              ctx.measureText(l2).width,
+              ctx.measureText(l3).width
+            );
+            if (m <= maxW && (!best || m < best.m)) best = { lines: [l1, l2, l3], m };
+          }
+        }
+        if (best) return { lines: best.lines, fontSize: fs };
+      }
+    }
+  }
+  return { lines: [text], fontSize: 9 };
+}
+
+/* =========================================================
+   NEXT QUESTION
+   ========================================================= */
+function nextQuestion() {
+  /* GLOVES only active during the question it was collected */
+  delete held.gloves;
+
+  questionNumber++;
+
+  word = WORDS[Math.floor(Math.random() * WORDS.length)];
+  const others = WORDS.filter(w => w.en !== word.en)
+                      .sort(() => Math.random() - 0.5)
+                      .slice(0, 3);
+  const choices = [word, ...others].sort(() => Math.random() - 0.5);
+
+  moverChar.x = MOVER_START_X;
+  moverChar.y = PLAY_CENTER_Y;
+
+  /* Room placement — leave ROOM_GAP between rooms, and space from wall */
+  const roomBounds = {
+    xMin: 395,
+    xMax: W - 330 - ROOM_W,   // 1320
+    yMin: 260,
+    yMax: 420
+  };
+  const avoid = [
+    { x: PROT_WALL.x - 20, y: PROT_WALL.y - 20, w: PROT_WALL.w + 40, h: PROT_WALL.h + 40 },
+    { x: 0,          y: 300, w: HOME_W, h: 220 },
+    { x: W - HOME_W, y: 300, w: HOME_W, h: 220 }
+  ];
+  const placed = [];
+  const roomPos = placeObjects(4, ROOM_W, ROOM_H, avoid, placed, roomBounds, ROOM_GAP);
+
+  /* Each room gets a DIFFERENT gap side */
+  const gapSides = ['left', 'right', 'top', 'bottom'].sort(() => Math.random() - 0.5);
+
+  rooms = choices.map((c, i) => {
+    const fit = fitText(c.tr, CUBE_W - 14, CUBE_H - 10);
+    return {
+      x: roomPos[i].x, y: roomPos[i].y, w: ROOM_W, h: ROOM_H,
+      text: c.tr, correct: c.en === word.en, active: true,
+      lines: fit.lines, fontSize: fit.fontSize,
+      gapSide: gapSides[i]
+    };
+  });
+
+  bonuses = [];
+  if (gameConfig.bonusesOn) {
+    const bonusAvoid = [
+      ...placed,
+      { x: PROT_WALL.x - 20, y: PROT_WALL.y - 20, w: PROT_WALL.w + 40, h: PROT_WALL.h + 40 },
+      { x: 0,          y: 300, w: HOME_W, h: 220 },
+      { x: W - HOME_W, y: 300, w: HOME_W, h: 220 }
+    ];
+    const bonusPlaced = [];
+    const bpos = placeObjects(1, 44, 44, bonusAvoid, bonusPlaced);
+    const type = BONUS_ORDER[Math.floor(Math.random() * BONUS_ORDER.length)];
+    bonuses = [{
+      type,
+      x: bpos[0].x + 22,
+      y: bpos[0].y + 22,
+      r: 22,
+      phase: Math.random() * Math.PI * 2,
+      collected: false
+    }];
+  }
+
+  snowballs = [];
+  counterSnowballs = [];
+  particles = [];
+
+  shootAmmo = gameConfig.shotsPerMagazine;
+  shootBlockedUntil = 0;
+
+  paused = false;
+  message = '';
+  startTimer();
+}
+
+/* =========================================================
+   GAME EVENTS
+   ========================================================= */
+function handleCorrect(room) {
+  if (paused) return;
+  timerStartTime = null;
+
+  scores[answerTeam]++;
+  updateHUD();
+  spawnParticles(room.x + ROOM_W / 2, room.y + ROOM_H / 2, '#2ecc71', 30);
+
+  if (scores[answerTeam] >= gameConfig.pointsToWin) {
+    showGameOver();
+    return;
+  }
+
+  paused = true;
+  message = '✓ CORRECT! +1 POINT · SPEED UP!';
+  setTimeout(() => {
+    message = '';
+    paused = false;
+    nextQuestion();
+  }, 1100);
+}
+
+function handleWrongRoom(room) {
+  if (paused) return;
+  room.active = false;
+
+  const hadBonuses = Object.keys(held).length > 0;
+  held = {};
+
+  spawnParticles(room.x + ROOM_W / 2, room.y + ROOM_H / 2, '#e74c3c', 20);
+  addMistake(hadBonuses ? '❌ WRONG! (bonuses lost)' : '❌ WRONG!', false);
+}
+
+function onPlayerHit(sb) {
+  const prot = PROTECT_ORDER.find(t => held[t]);
+  if (prot) {
+    delete held[prot];
+    spawnParticles(sb.x, sb.y, '#ffd700', 20);
+    flashMessage = `🛡️ ${BONUS_TYPES[prot].name} SAVED YOU!`;
+    flashColor = '#27ae60';
+    flashTimer = 60;
+    return;
+  }
+
+  delete held.boots;
+  delete held.skis;
+  delete held.gloves;
+
+  spawnParticles(sb.x, sb.y, '#ffffff', 16);
+  addMistake('❄️ HIT!', false);
+}
+
+function addMistake(reason, endQuestion) {
+  mistakes++;
+  hitFlash = 15;
+  flashMessage = `${reason}  —  Mistake ${mistakes}/${gameConfig.maxMistakes}`;
+  flashColor = '#e74c3c';
+  flashTimer = 70;
+
+  if (mistakes >= gameConfig.maxMistakes) {
+    mistakes = 0;
+    timerStartTime = null;
+    scores[throwTeam]++;
+    updateHUD();
+
+    if (scores[throwTeam] >= gameConfig.pointsToWin) {
+      showGameOver();
+      return;
+    }
+
+    paused = true;
+    message = `✗ ${throwTeam.toUpperCase()} TEAM +1 POINT`;
+    setTimeout(() => {
+      message = '';
+      paused = false;
+      nextQuestion();
+    }, 1400);
+    return;
+  }
+
+  if (endQuestion) {
+    timerStartTime = null;
+    paused = true;
+    message = "⏰ TIME'S UP!";
+    setTimeout(() => {
+      message = '';
+      paused = false;
+      nextQuestion();
+    }, 1200);
+  }
+}
+
+function handleTimeout() {
+  if (paused || gameOver) return;
+  timerStartTime = null;
+  addMistake("⏰ TIME'S UP!", true);
+}
+
+function collectBonus(b) {
+  held[b.type] = true;
+  b.collected = true;
+  spawnParticles(b.x, b.y, BONUS_TYPES[b.type].color, 20);
+
+  flashMessage = `${BONUS_TYPES[b.type].icon} ${BONUS_TYPES[b.type].name}!`;
+  flashColor = '#27ae60';
+  flashTimer = 55;
+}
+
+function showGameOver() {
+  gameOver = true;
+  paused = true;
+  timerStartTime = null;
+
+  let winnerMsg;
+  if (scores.blue > scores.red)      winnerMsg = '🏆 BLUE TEAM WINS!';
+  else if (scores.red > scores.blue) winnerMsg = '🏆 RED TEAM WINS!';
+  else                               winnerMsg = "🤝 IT'S A TIE!";
+
+  document.getElementById('gameOverTitle').textContent = winnerMsg;
+  document.getElementById('gameOverScore').textContent =
+    `Blue Team ${scores.blue}  —  Red Team ${scores.red}`;
+  document.getElementById('gameOverOverlay').style.display = 'flex';
+  updateStopButtonLabel();
+}
+
+/* =========================================================
+   UPDATE
+   ========================================================= */
+function update() {
+  if (flashTimer > 0) flashTimer--;
+  if (hitFlash > 0)   hitFlash--;
+
+  if (paused || gameOver || userPaused) return;
+
+  const now = Date.now();
+
+  /* ---------- TIMER ---------- */
+  if (timerStartTime !== null) {
+    const elapsed = now - timerStartTime;
+    const remaining = Math.max(0, timerDuration - elapsed);
+    timeLeftSec = Math.ceil(remaining / 1000);
+    if (remaining <= 0) { handleTimeout(); return; }
+  }
+
+  /* ---------- MOVER ---------- */
+  const ms = moverSpeed();
+  const lu = keys['ArrowUp']    || btnState.left_up;
+  const ld = keys['ArrowDown']  || btnState.left_down;
+  const ll = keys['ArrowLeft']  || btnState.left_left;
+  const lr = keys['ArrowRight'] || btnState.left_right;
+
+  if (lu) moverChar.y -= ms;
+  if (ld) moverChar.y += ms;
+  if (ll) moverChar.x -= ms;
+  if (lr) moverChar.x += ms;
+
+  moverChar.x = Math.max(moverChar.r + 5, Math.min(W - moverChar.r - 5, moverChar.x));
+  moverChar.y = Math.max(PLAY_Y_MIN, Math.min(PLAY_Y_MAX, moverChar.y));
+
+  resolveCircleRect(moverChar, PROT_WALL);
+
+  for (const room of rooms) {
+    for (const seg of getRoomWallSegments(room)) {
+      resolveCircleRect(moverChar, seg);
+    }
+  }
+
+  moverChar.x = Math.max(moverChar.r + 5, Math.min(W - moverChar.r - 5, moverChar.x));
+  moverChar.y = Math.max(PLAY_Y_MIN, Math.min(PLAY_Y_MAX, moverChar.y));
+
+  /* ---------- THROWER AUTO-MOVE ---------- */
+  const ts = throwerSpeed();
+  throwerChar.y += throwerDir * ts;
+  if (throwerChar.y >= PLAY_Y_MAX) { throwerChar.y = PLAY_Y_MAX; throwerDir = -1; }
+  if (throwerChar.y <= PLAY_Y_MIN) { throwerChar.y = PLAY_Y_MIN; throwerDir = 1; }
+
+  /* ---------- AMMO / RELOAD ---------- */
+  if (shootAmmo === 0 && now >= shootBlockedUntil) {
+    shootAmmo = gameConfig.shotsPerMagazine;
+  }
+
+  /* ---------- THROW ---------- */
+  if ((btnState.right_shoot || keys[' ']) &&
+      now - lastShot > 450 &&
+      now >= shootBlockedUntil &&
+      now >= throwerStunnedUntil &&
+      shootAmmo > 0) {
+
+    lastShot = now;
+    shootAmmo--;
+    if (shootAmmo === 0) shootBlockedUntil = now + gameConfig.reloadMs;
+
+    snowballs.push({
+      x: throwerChar.x - (throwerChar.r + 18),
+      y: throwerChar.y,
+      r: 16,
+      vx: -snowballSpeed()
+    });
+  }
+
+  /* ---------- SNOWBALLS ---------- */
+  for (const sb of snowballs) sb.x += sb.vx;
+
+  for (const sb of snowballs) {
+    if (sb.dead) continue;
+    const box = { x: sb.x - sb.r, y: sb.y - sb.r, w: sb.r * 2, h: sb.r * 2 };
+    if (rectsOverlap(box, PROT_WALL)) {
+      sb.dead = true;
+      spawnParticles(sb.x, sb.y, '#d0e6f0', 8);
+    }
+  }
+  snowballs = snowballs.filter(sb => !sb.dead && sb.x > -80 && sb.x < W + 80);
+
+  for (const sb of snowballs) {
+    const dx = sb.x - moverChar.x;
+    const dy = sb.y - moverChar.y;
+    if (dx * dx + dy * dy < (sb.r + moverChar.r) ** 2) {
+      sb.dead = true;
+      onPlayerHit(sb);
+      if (paused || gameOver) return;
+    }
+  }
+  snowballs = snowballs.filter(sb => !sb.dead);
+
+  /* ---------- GLOVES ---------- */
+  if (held.gloves && now - lastCounterShot > 800) {
+    lastCounterShot = now;
+    counterSnowballs.push({
+      x: moverChar.x + moverChar.r + 18,
+      y: moverChar.y,
+      r: 14,
+      vx: 12
+    });
+  }
+  for (const cs of counterSnowballs) cs.x += cs.vx;
+
+  for (const cs of counterSnowballs) {
+    if (cs.dead) continue;
+    for (const sb of snowballs) {
+      if (sb.dead) continue;
+      const dx = cs.x - sb.x, dy = cs.y - sb.y;
+      if (dx * dx + dy * dy < (cs.r + sb.r) ** 2) {
+        cs.dead = true;
+        sb.dead = true;
+        spawnParticles((cs.x + sb.x) / 2, (cs.y + sb.y) / 2, '#ffffff', 12);
+      }
+    }
+  }
+  for (const cs of counterSnowballs) {
+    if (cs.dead) continue;
+    const dx = cs.x - throwerChar.x, dy = cs.y - throwerChar.y;
+    if (dx * dx + dy * dy < (cs.r + throwerChar.r) ** 2) {
+      cs.dead = true;
+      throwerStunnedUntil = now + 1200;
+      spawnParticles(cs.x, cs.y, '#ffd700', 16);
+      flashMessage = '😵 THROWER STUNNED!';
+      flashColor = '#f39c12';
+      flashTimer = 55;
+    }
+  }
+  for (const cs of counterSnowballs) {
+    if (cs.dead) continue;
+    const box = { x: cs.x - cs.r, y: cs.y - cs.r, w: cs.r * 2, h: cs.r * 2 };
+    if (rectsOverlap(box, PROT_WALL)) cs.dead = true;
+  }
+  counterSnowballs = counterSnowballs.filter(cs => !cs.dead && cs.x > -80 && cs.x < W + 80);
+  snowballs = snowballs.filter(sb => !sb.dead);
+
+  /* ---------- ROOM WORD COLLISION ---------- */
+  for (const room of rooms) {
+    if (!room.active) continue;
+
+    const cubeX = room.x + CUBE_OFFSET_X;
+    const cubeY = room.y + CUBE_OFFSET_Y;
+
+    const px = Math.max(cubeX, Math.min(moverChar.x, cubeX + CUBE_W));
+    const py = Math.max(cubeY, Math.min(moverChar.y, cubeY + CUBE_H));
+    const dx = moverChar.x - px;
+    const dy = moverChar.y - py;
+
+    if (dx * dx + dy * dy < moverChar.r * moverChar.r) {
+      if (room.correct) handleCorrect(room);
+      else              handleWrongRoom(room);
+      if (paused || gameOver) return;
+    }
+  }
+
+  /* ---------- BONUSES ---------- */
+  for (const b of bonuses) {
+    if (b.collected) continue;
+    const dx = b.x - moverChar.x;
+    const dy = b.y - moverChar.y;
+    if (dx * dx + dy * dy < (b.r + moverChar.r) ** 2) {
+      if (!held[b.type]) collectBonus(b);
+    }
+  }
+  bonuses = bonuses.filter(b => !b.collected);
+
+  /* ---------- PARTICLES ---------- */
+  for (const p of particles) {
+    p.x += p.vx; p.y += p.vy; p.vy += 0.25; p.life--;
+  }
+  particles = particles.filter(p => p.life > 0);
+}
+
+function spawnParticles(x, y, color, count) {
+  for (let i = 0; i < count; i++) {
+    particles.push({
+      x, y,
+      vx: (Math.random() - 0.5) * 8,
+      vy: (Math.random() - 0.5) * 8 - 2,
+      life: 25 + Math.random() * 15,
+      maxLife: 40,
+      color
+    });
+  }
+}
+
+/* =========================================================
+   DRAW
+   ========================================================= */
+function draw() {
+  const t = performance.now();
+  const nowMs = Date.now();
+
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#d6ecf7');
+  bg.addColorStop(1, '#f5fbff');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.fillStyle = 'rgba(255,255,255,0.7)';
+  for (let i = 0; i < 80; i++) {
+    const sx = (i * 137) % W;
+    const sy = (i * 89) % H;
+    ctx.beginPath(); ctx.arc(sx, sy, 1.8, 0, Math.PI * 2); ctx.fill();
+  }
+
+  /* Home zones */
+  ctx.fillStyle = TEAM_RGBA[answerTeam] + '0.09)';
+  ctx.fillRect(0, 210, HOME_W, H - 240);
+  ctx.fillStyle = TEAM_RGBA[throwTeam] + '0.09)';
+  ctx.fillRect(W - HOME_W, 210, HOME_W, H - 240);
+
+  ctx.font = 'bold 15px Segoe UI, Arial';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = TEAM_RGBA[answerTeam] + '0.65)';
+  ctx.fillText(answerTeam.toUpperCase() + ' HOME', HOME_W / 2, H - 10);
+  ctx.fillStyle = TEAM_RGBA[throwTeam] + '0.65)';
+  ctx.fillText(throwTeam.toUpperCase() + ' HOME', W - HOME_W / 2, H - 10);
+
+  drawProtWall();
+  for (const room of rooms) drawRoom(room);
+
+  for (const b of bonuses) {
+    if (!b.collected) drawBonus(b, t);
+  }
+
+  drawCharacter(moverChar.x, moverChar.y, moverChar.r, moverChar.color, false,
+                !!held.gloves, 1, true);
+
+  const throwerReady = shootAmmo > 0 &&
+                       nowMs >= shootBlockedUntil &&
+                       nowMs >= throwerStunnedUntil;
+  drawCharacter(throwerChar.x, throwerChar.y, throwerChar.r, throwerChar.color, true,
+                true, -1, throwerReady);
+
+  if (nowMs < throwerStunnedUntil) {
+    ctx.font = '26px serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('😵', throwerChar.x, throwerChar.y - throwerChar.r - 16);
+  }
+
+  for (const sb of snowballs) {
+    ctx.beginPath();
+    ctx.arc(sb.x, sb.y, sb.r, 0, Math.PI * 2);
+    const sg = ctx.createRadialGradient(sb.x - 4, sb.y - 4, 2, sb.x, sb.y, sb.r);
+    sg.addColorStop(0, '#ffffff');
+    sg.addColorStop(1, '#d0e6f0');
+    ctx.fillStyle = sg;
+    ctx.fill();
+    ctx.strokeStyle = '#b0c8d8';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+  }
+
+  for (const cs of counterSnowballs) {
+    ctx.beginPath();
+    ctx.arc(cs.x, cs.y, cs.r, 0, Math.PI * 2);
+    const cg = ctx.createRadialGradient(cs.x - 3, cs.y - 3, 2, cs.x, cs.y, cs.r);
+    cg.addColorStop(0, '#ffffff');
+    cg.addColorStop(1, '#a8e6ff');
+    ctx.fillStyle = cg;
+    ctx.fill();
+    ctx.strokeStyle = '#5bc0de';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+  }
+
+  for (const p of particles) {
+    ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+    ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.arc(p.x, p.y, 5, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  if (hitFlash > 0) {
+    ctx.fillStyle = `rgba(231, 76, 60, ${(hitFlash / 15) * 0.35})`;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  /* ---------- HUD ---------- */
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.font = 'bold 15px Segoe UI, Arial';
+  ctx.fillStyle = TEAM_COLORS[answerTeam];
+  ctx.fillText(`▶ ANSWERING: ${answerTeam.toUpperCase()}`, 25, 28);
+  ctx.fillStyle = TEAM_COLORS[throwTeam];
+  ctx.fillText(`❄ THROWING: ${throwTeam.toUpperCase()}`, 25, 52);
+
+  const mBarX = 25, mBarY = 92, mBarW = 220, mBarH = 20;
+  ctx.fillStyle = '#2c3e50';
+  ctx.font = 'bold 14px Segoe UI, Arial';
+  ctx.fillText(`MISTAKES  ${mistakes}/${gameConfig.maxMistakes}`, mBarX, mBarY - 12);
+  ctx.fillStyle = '#d8e2ea';
+  ctx.fillRect(mBarX, mBarY, mBarW, mBarH);
+  const remainingM = gameConfig.maxMistakes - mistakes;
+  const mColor = remainingM === 2 ? '#27ae60' : remainingM === 1 ? '#f39c12' : '#e74c3c';
+  ctx.fillStyle = mColor;
+  ctx.fillRect(mBarX, mBarY, mBarW * (remainingM / gameConfig.maxMistakes), mBarH);
+  ctx.strokeStyle = '#2c3e50';
+  ctx.lineWidth = 2.5;
+  ctx.strokeRect(mBarX, mBarY, mBarW, mBarH);
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = TEAM_COLORS[answerTeam];
+  ctx.font = 'bold 22px Segoe UI, Arial';
+  ctx.fillText(`${answerTeam.toUpperCase()} TEAM — ENTER THE RIGHT ROOM!`, W / 2, 25);
+
+  ctx.fillStyle = '#0e2233';
+  ctx.font = 'bold 28px Segoe UI, Arial';
+  ctx.fillText(`❄️ ${word ? word.en : ''} ❄️`, W / 2, 60);
+
+  if (timeLeftSec !== null) {
+    const maxT = gameConfig.timePerQuestion;
+    const ratio = Math.max(0, timeLeftSec / maxT);
+    const tw = 500, th = 22;
+    const tx = (W - tw) / 2, ty = 95;
+    ctx.fillStyle = '#d8e2ea';
+    ctx.fillRect(tx, ty, tw, th);
+    let color;
+    if (ratio > 0.5) color = '#27ae60';
+    else if (ratio > 0.25) color = '#f39c12';
+    else color = '#e74c3c';
+    ctx.fillStyle = color;
+    ctx.fillRect(tx, ty, tw * ratio, th);
+    ctx.strokeStyle = '#2c3e50';
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(tx, ty, tw, th);
+    ctx.fillStyle = '#2c3e50';
+    ctx.font = 'bold 15px Segoe UI, Arial';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`${timeLeftSec}s`, tx + tw / 2, ty + th / 2);
+  } else {
+    ctx.fillStyle = '#2c3e50';
+    ctx.font = 'bold 17px Segoe UI, Arial';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('∞ NO TIME LIMIT', W / 2, 106);
+  }
+
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#2c3e50';
+  ctx.font = 'bold 16px Segoe UI, Arial';
+  ctx.fillText(`Question #${questionNumber}`, W - 25, 28);
+  ctx.fillStyle = '#8a6d00';
+  ctx.font = 'bold 15px Segoe UI, Arial';
+  ctx.fillText(`🎯 First to ${gameConfig.pointsToWin} points`, W - 25, 52);
+
+  ctx.fillStyle = '#2c3e50';
+  ctx.font = 'bold 13px Segoe UI, Arial';
+  ctx.fillText('BONUSES', W - 25, 82);
+
+  let hx = W - 25 - 17;
+  const hy = 110;
+  for (const type of BONUS_ORDER) {
+    if (!held[type]) { hx -= 42; continue; }
+    ctx.beginPath();
+    ctx.arc(hx, hy, 18, 0, Math.PI * 2);
+    ctx.fillStyle = BONUS_TYPES[type].color;
+    ctx.fill();
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.font = '19px serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(BONUS_TYPES[type].icon, hx, hy + 1);
+    hx -= 42;
+  }
+
+  if (flashTimer > 0 && flashMessage) {
+    ctx.fillStyle = flashColor;
+    ctx.font = 'bold 28px Segoe UI, Arial';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(flashMessage, W / 2, H / 2 + 90);
+  }
+
+  if (message && !gameOver) {
+    const bw = 760, bh = 100;
+    ctx.fillStyle = 'rgba(15, 23, 34, 0.85)';
+    ctx.fillRect(W / 2 - bw / 2, H / 2 - bh / 2, bw, bh);
+    ctx.strokeStyle = '#ffd700';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(W / 2 - bw / 2, H / 2 - bh / 2, bw, bh);
+    ctx.fillStyle = '#ffd700';
+    ctx.font = 'bold 32px Segoe UI, Arial';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(message, W / 2, H / 2);
+  }
+
+  if (userPaused) {
+    ctx.fillStyle = 'rgba(15, 23, 34, 0.72)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#ffd700';
+    ctx.font = 'bold 60px Segoe UI, Arial';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('⏸ PAUSED', W / 2, H / 2 - 25);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 22px Segoe UI, Arial';
+    ctx.fillText('Press STOP to resume', W / 2, H / 2 + 35);
+  }
+
+  updateShootButtonVisual();
+}
+
+/* ---------- PROTECTIVE WALL ---------- */
+function drawProtWall() {
+  const wall = PROT_WALL;
+
+  ctx.fillStyle = 'rgba(0,0,0,0.12)';
+  ctx.fillRect(wall.x + 5, wall.y + 7, wall.w, wall.h);
+
+  const g = ctx.createLinearGradient(wall.x, wall.y, wall.x + wall.w, wall.y);
+  g.addColorStop(0, '#ffffff');
+  g.addColorStop(0.5, '#e6f0f7');
+  g.addColorStop(1, '#c8dae8');
+  ctx.fillStyle = g;
+  ctx.fillRect(wall.x, wall.y, wall.w, wall.h);
+
+  ctx.strokeStyle = 'rgba(120, 160, 190, 0.5)';
+  ctx.lineWidth = 1.5;
+  const rows = 5;
+  const rowH = wall.h / rows;
+  for (let i = 1; i < rows; i++) {
+    ctx.beginPath();
+    ctx.moveTo(wall.x, wall.y + i * rowH);
+    ctx.lineTo(wall.x + wall.w, wall.y + i * rowH);
+    ctx.stroke();
+  }
+  for (let i = 0; i < rows; i++) {
+    ctx.beginPath();
+    ctx.moveTo(wall.x + wall.w * 0.5, wall.y + i * rowH);
+    ctx.lineTo(wall.x + wall.w * 0.5, wall.y + (i + 1) * rowH);
+    ctx.stroke();
+  }
+
+  ctx.strokeStyle = '#8fb5cc';
+  ctx.lineWidth = 3.5;
+  ctx.strokeRect(wall.x, wall.y, wall.w, wall.h);
+
+  ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  ctx.beginPath();
+  ctx.ellipse(wall.x + wall.w / 2, wall.y + 4, wall.w / 2 - 2, 7, 0, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+/* ---------- WALLED ANSWER ROOM (walls flush with cube) ---------- */
+function drawRoom(room) {
+  const segs = getRoomWallSegments(room);
+
+  for (const seg of segs) {
+    const g = ctx.createLinearGradient(seg.x, seg.y, seg.x, seg.y + seg.h);
+    g.addColorStop(0, '#dcecf6');
+    g.addColorStop(1, '#a8c8dc');
+    ctx.fillStyle = g;
+    ctx.fillRect(seg.x, seg.y, seg.w, seg.h);
+
+    ctx.strokeStyle = '#6a9ab8';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(seg.x, seg.y, seg.w, seg.h);
+
+    ctx.fillStyle = 'rgba(255,255,255,0.6)';
+    const dots = Math.max(1, Math.floor((seg.w * seg.h) / 120));
+    for (let i = 0; i < dots; i++) {
+      const dx = seg.x + ((i * 53) % Math.max(1, seg.w - 4)) + 2;
+      const dy = seg.y + ((i * 37) % Math.max(1, seg.h - 4)) + 2;
+      ctx.beginPath();
+      ctx.arc(dx, dy, 1.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  const cx = room.x + CUBE_OFFSET_X;
+  const cy = room.y + CUBE_OFFSET_Y;
+
+  ctx.save();
+  if (!room.active) ctx.globalAlpha = 0.35;
+
+  const g = ctx.createLinearGradient(cx, cy, cx, cy + CUBE_H);
+  g.addColorStop(0, '#bde7fb');
+  g.addColorStop(1, '#7ec8e3');
+  ctx.fillStyle = g;
+  ctx.fillRect(cx, cy, CUBE_W, CUBE_H);
+
+  ctx.fillStyle = 'rgba(255,255,255,0.55)';
+  ctx.fillRect(cx + 5, cy + 5, CUBE_W - 10, 8);
+
+  ctx.strokeStyle = room.active ? '#ffffff' : '#888';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(cx, cy, CUBE_W, CUBE_H);
+
+  ctx.fillStyle = room.active ? '#12354a' : '#666';
+  ctx.font = `bold ${room.fontSize}px Segoe UI, Arial`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  const tx = cx + CUBE_W / 2;
+  const ty = cy + CUBE_H / 2;
+  const n = room.lines.length;
+  const gap = room.fontSize * 1.15;
+  const startY = ty - (gap * (n - 1)) / 2;
+  for (let i = 0; i < n; i++) {
+    ctx.fillText(room.lines[i], tx, startY + i * gap);
+  }
+
+  ctx.restore();
+}
+
+function drawCharacter(x, y, r, color, facingLeft, showBall, ballDir, ballReady) {
+  ctx.beginPath();
+  ctx.ellipse(x, y + r + 6, r * 0.9, r * 0.3, 0, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(0,0,0,0.15)';
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+
+  const lookX = facingLeft ? -4 : 4;
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath(); ctx.arc(x - 10, y - 7, 7, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(x + 10, y - 7, 7, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#222';
+  ctx.beginPath(); ctx.arc(x - 10 + lookX, y - 7, 3.5, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(x + 10 + lookX, y - 7, 3.5, 0, Math.PI * 2); ctx.fill();
+
+  ctx.beginPath();
+  ctx.arc(x, y + 4, 9, 0.1 * Math.PI, 0.9 * Math.PI);
+  ctx.strokeStyle = '#222';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  if (showBall && ballReady) {
+    const sx = x + ballDir * (r + 14);
+    const sy = y + 6;
+    const sr = 15;
+    ctx.beginPath();
+    ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+    const g = ctx.createRadialGradient(sx - 4, sy - 4, 2, sx, sy, sr);
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(1, '#d0e6f0');
+    ctx.fillStyle = g;
+    ctx.fill();
+    ctx.strokeStyle = '#b0c8d8';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+  }
+}
+
+function drawBonus(b, t) {
+  if (b.collected) return;
+  const bob = Math.sin(t / 350 + b.phase) * 3;
+  const x = b.x, y = b.y + bob;
+  const info = BONUS_TYPES[b.type];
+
+  ctx.beginPath();
+  ctx.arc(x, y, b.r, 0, Math.PI * 2);
+  const g = ctx.createRadialGradient(x - 6, y - 6, 3, x, y, b.r);
+  g.addColorStop(0, '#ffffff');
+  g.addColorStop(0.35, info.color);
+  g.addColorStop(1, info.color);
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  ctx.font = '22px serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(info.icon, x, y + 1);
+
+  ctx.font = 'bold 11px Segoe UI, Arial';
+  ctx.fillStyle = '#1a2332';
+  ctx.fillText(info.name, x, y + b.r + 12);
+}
+
+/* =========================================================
+   STOP / MENU / FULLSCREEN
+   ========================================================= */
+function updateStopButtonLabel() {
+  const btn = document.getElementById('stopBtn');
+  btn.textContent = userPaused ? '▶ RESUME' : '⏸ STOP';
+}
+
+document.getElementById('stopBtn').addEventListener('click', () => {
+  if (gameOver) return;
+
+  if (userPaused) {
+    userPaused = false;
+    if (timerStartTime !== null) {
+      timerStartTime = Date.now() - (timerDuration - savedRemainingMs);
+    }
+  } else {
+    userPaused = true;
+    if (timerStartTime !== null) {
+      savedRemainingMs = Math.max(0, timerDuration - (Date.now() - timerStartTime));
+    }
+  }
+  updateStopButtonLabel();
+});
+
+function returnToMenu() {
+  resetAllState();
+  document.getElementById('gameArea').style.display = 'none';
+  document.getElementById('setupScreen').style.display = 'block';
+}
+
+function restartGame() {
+  startGame();
+}
+
+document.getElementById('menuBtn').addEventListener('click', () => {
+  if (confirm('Return to the main menu? Current game will be lost.')) {
+    returnToMenu();
+  }
+});
+
+document.getElementById('gameOverRestartBtn').addEventListener('click', () => {
+  restartGame();
+});
+
+document.getElementById('gameOverMenuBtn').addEventListener('click', () => {
+  returnToMenu();
+});
+
+document.getElementById('fullscreenBtn').addEventListener('click', () => {
+  if (!document.fullscreenElement) {
+    const el = document.documentElement;
+    if (el.requestFullscreen) el.requestFullscreen();
+    else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+    else if (el.msRequestFullscreen) el.msRequestFullscreen();
+  } else {
+    if (document.exitFullscreen) document.exitFullscreen();
+    else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+    else if (document.msExitFullscreen) document.msExitFullscreen();
+  }
+});
+
+function updateFullscreenBtnLabel() {
+  const btn = document.getElementById('fullscreenBtn');
+  const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+  btn.textContent = isFs ? '⛶ EXIT FULL SCREEN' : '⛶ FULL SCREEN';
+}
+document.addEventListener('fullscreenchange', updateFullscreenBtnLabel);
+document.addEventListener('webkitfullscreenchange', updateFullscreenBtnLabel);
+
+/* =========================================================
+   LOOP
+   ========================================================= */
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+requestAnimationFrame(loop);
+</script>
+
+</body>
+</html>
